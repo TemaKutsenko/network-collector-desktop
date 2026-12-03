@@ -1,0 +1,21 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "network-collector",
+  "outputfilename": "network-collector",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "МВД",
+    "email": ""
+  },
+  "info": {
+    "companyName": "Региональное МВД",
+    "productName": "Network Collector",
+    "productVersion": "2.0.0",
+    "copyright": "Внутреннее использование",
+    "comments": "Система управления сетевой инфраструктурой"
+  },
+  "nsisType": "multiple"
+}

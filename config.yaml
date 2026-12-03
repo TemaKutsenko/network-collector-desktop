@@ -1,0 +1,22 @@
+# Network Collector. Изменения применяются после перезапуска.
+# Порт 0 отключает соответствующий сервер.
+db_path: "data/network-collector.db"
+web_bind: "127.0.0.1:8080"
+bind_address: "0.0.0.0"
+
+# Начальные значения. После первого запуска корни хранилищ
+# и флаги автосоздания редактируются в разделе «Настройки».
+logs_root: "D:\\Logs"
+backups_root: "D:\\Backups"
+
+syslog_port: 514
+tftp_port: 69
+ftp_port: 21
+ssh_port: 22          # SFTP и SCP работают на одном SSH-порту
+ftp_pasv_min: 50000
+ftp_pasv_max: 50100
+
+# Учётная запись для FTP/SFTP/SCP (TFTP без авторизации).
+# Пустой backup_username отключает проверку логина.
+backup_username: "backup"
+backup_password: "ChangeMe-123"

@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Collector</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--text:#1d2733;--muted:#6b7785;--line:#dfe4ea;--accent:#1f6feb;--side:#17212b;--ok:#1a7f37;--warn:#b7791f;--bad:#c62828}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+#menu{width:210px;background:var(--side);padding:16px 0;flex-shrink:0;display:flex;flex-direction:column}
+#menu h3{color:#fff;margin:0 16px 14px;font-size:15px}
+#menu a{display:block;padding:9px 16px;color:#b9c4d0;text-decoration:none}
+#menu a:hover{background:#223040;color:#fff}
+#menu a.active{background:var(--accent);color:#fff}
+.live{margin-top:auto;padding:12px 16px;font-size:12px}
+.live.ok{color:#7fd39a}
+.live.bad{color:#ff8a8a}
+main{flex:1;padding:22px 26px;min-width:0}
+h1{margin:0 0 16px;font-size:22px}
+h2{margin:0 0 10px;font-size:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:16px;overflow-x:auto}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 18px;flex:1 1 150px;min-width:140px;color:inherit;text-decoration:none;display:block}
+a.card:hover{border-color:var(--accent)}
+.card b{display:block;font-size:26px}
+.card span{color:var(--muted)}
+.card.bad{border-color:#e8b4b4;background:#fff5f5}
+.card.bad b{color:var(--bad)}
+.card.warn{border-color:#e6c36a;background:#fff9e6}
+.card.warn b{color:var(--warn)}
+.card.ok b{color:var(--ok)}
+.chart{display:flex;align-items:flex-end;gap:2px;height:110px;margin:8px 0}
+.chart .bar{flex:1;background:var(--accent);min-width:2px;border-radius:2px 2px 0 0;opacity:.85}
+.meter{background:#e8edf3;border-radius:6px;height:12px;overflow:hidden;margin-top:4px}
+.meter>div{height:100%;background:var(--ok)}
+.meter>div.hi{background:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-bottom:16px}
+.two .panel{margin-bottom:0}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;white-space:nowrap}
+tr:hover td{background:#f8fafc}
+button,.btn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:7px 13px;cursor:pointer;font:inherit;text-decoration:none;display:inline-block}
+button.sec,.btn.sec{background:#e8edf3;color:var(--text)}
+button.danger{background:var(--bad)}
+button.small{padding:3px 8px;font-size:12px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #c5ced8;border-radius:6px;background:#fff;color:var(--text);max-width:100%}
+input[type=checkbox]{padding:0}
+.toolbar,.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters label{display:flex;gap:4px;align-items:center;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c5ced8}
+.dot.on{background:var(--ok)}
+.muted{color:var(--muted)}
+.err{color:var(--bad);margin-top:8px}
+.okbox{border-color:#a8d5b5;background:#f1faf4;color:var(--ok)}
+.warnbox{border-color:#e6c36a;background:#fff9e6}
+.sev{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;background:#e8edf3}
+.sev-emerg,.sev-alert,.sev-crit,.sev-err{background:#fde0e0;color:var(--bad)}
+.sev-warning{background:#fdf0d5;color:var(--warn)}
+.sev-notice,.sev-info{background:#dde9fb;color:#1b4fa3}
+.msg{font-family:Consolas,monospace;font-size:13px;word-break:break-word}
+.pager{display:flex;gap:10px;align-items:center}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.form label{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:12px}
+.form label.wide{grid-column:1/3}
+.form label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:14px}
+.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+dialog{border:0;border-radius:10px;padding:20px;width:min(640px,94vw);max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+pre{background:#101820;color:#d6e2ee;padding:12px;border-radius:6px;overflow:auto;max-height:60vh;white-space:pre-wrap;word-break:break-word}
+.crumbs a{color:var(--accent);cursor:pointer}
+.link{color:var(--accent);cursor:pointer;text-decoration:none}
+.node>summary{cursor:pointer;padding:5px 0;font-weight:600;list-style:none}
+.node>summary::-webkit-details-marker{display:none}
+.node>summary::before{content:'\25BE\00a0';color:var(--muted)}
+.node:not([open])>summary::before{content:'\25B8\00a0'}
+.branch{margin-left:9px;border-left:1px solid var(--line);padding-left:14px}
+.leaf{display:flex;gap:8px;align-items:center;padding:4px 0;flex-wrap:wrap}
+.leaf .grow{flex:1}
+
+/* Адаптация под размер окна */
+@media (max-width:900px){
+  body{flex-direction:column}
+  #menu{width:100%;flex-direction:row;flex-wrap:wrap;align-items:center;padding:6px 8px}
+  #menu h3{display:none}
+  #menu a{padding:8px 11px;border-radius:6px}
+  .live{margin:0 0 0 auto;padding:4px 8px}
+  main{padding:14px 12px}
+  h1{font-size:19px}
+  .form{grid-template-columns:1fr}
+  .form label.wide{grid-column:1}
+  .two{grid-template-columns:1fr}
+  .toolbar input,.filters input,.filters select{flex:1 1 140px}
+  .card b{font-size:22px}
+}
+</style>
+</head>
+<body>
+<nav id="menu">
+  <h3>Network Collector</h3>
+  <a href="#home" data-page="home">Главная</a>
+  <a href="#devices" data-page="devices">Устройства</a>
+  <a href="#storage" data-page="storage">Хранилище</a>
+  <a href="#syslog" data-page="syslog">Журнал Syslog</a>
+  <a href="#backups" data-page="backups">Журнал Backups</a>
+  <a href="#settings" data-page="settings">Настройки</a>
+  <div id="live" class="live"></div>
+</nav>
+<main id="view"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const view = $('#view');
+const dlg = $('#dlg');
+let devCache = [];
+let liveRefresh = null; // обновление текущей страницы без перезагрузки
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function pref(name, def) {
+  try { const v = localStorage.getItem(name); return v === null ? def : v; } catch (e) { return def; }
+}
+function setPref(name, value) {
+  try { localStorage.setItem(name, String(value)); } catch (e) {}
+}
+
+function parseTime(s) {
+  if (!s) return null;
+  let t = String(s);
+  if (!t.includes('T')) t = t.replace(' ', 'T');
+  if (!/[zZ]$|[+-]\d\d:\d\d$/.test(t)) t += 'Z';
+  const d = new Date(t);
+  return isNaN(d) ? null : d;
+}
+const fmtTime = s => { const d = parseTime(s); return d ? d.toLocaleString('ru-RU') : ''; };
+const fmtSize = n => {
+  n = Number(n) || 0;
+  const u = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? n : n.toFixed(1)) + ' ' + u[i];
+};
+const sevBadge = s => `<span class="sev sev-${esc(s)}">${esc(s)}</span>`;
+const localInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+function parseHash() {
+  const h = (location.hash || '#home').slice(1);
+  const i = h.indexOf('?');
+  return { name: i < 0 ? h : h.slice(0, i), params: new URLSearchParams(i < 0 ? '' : h.slice(i + 1)) };
+}
+
+async function api(method, url, body) {
+  const opt = { method, headers: { 'X-Requested-With': 'collector' } };
+  if (body instanceof FormData) opt.body = body;
+  else if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(url, opt);
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((data && data.error) || ('Ошибка ' + r.status));
+  return data;
+}
+
+async function loadDevices() { devCache = await api('GET', '/api/devices'); return devCache; }
+
+/* ---------- автообновление: опрос «отпечатка» данных ---------- */
+let lastState = null;
+let dirty = false;
+function setLive(ok) {
+  const el = $('#live');
+  el.textContent = ok ? '● обновляется автоматически' : '● нет связи с сервером';
+  el.className = 'live ' + (ok ? 'ok' : 'bad');
+}
+async function poll() {
+  if (document.hidden) return;
+  try {
+    const st = JSON.stringify(await api('GET', '/api/state'));
+    setLive(true);
+    if (lastState !== null && st !== lastState) dirty = true;
+    lastState = st;
+    if (dirty && liveRefresh && !dlg.open) {
+      dirty = false;
+      try { await liveRefresh(); } catch (e) {}
+    }
+  } catch (e) { setLive(false); }
+}
+setInterval(poll, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+poll();
+
+/* ---------------- Главная: статистика ---------------- */
+async function pageHome() {
+  view.innerHTML = `<h1>Главная</h1>
+  <div class="toolbar">
+    <select id="hh"><option value="24">За 24 часа</option><option value="168">За 7 дней</option><option value="720">За 30 дней</option></select>
+    <label class="muted">Backup устаревшим считать через <input type="number" id="hd" min="1" max="365" style="width:70px"> дн.</label>
+  </div>
+  <div id="hbody"></div>`;
+  $('#hh').value = pref('homeHours', '24');
+  $('#hd').value = pref('homeDays', '7');
+
+  const render = async () => {
+    const hh = Number($('#hh').value) || 24;
+    const hd = Math.max(1, Number($('#hd').value) || 7);
+    setPref('homeHours', hh);
+    setPref('homeDays', hd);
+    const s = await api('GET', `/api/stats?hours=${hh}&backup_days=${hd}`);
+    const sy = s.syslog, bk = s.backups;
+    const card = (cls, n, label, href) => `<a class="card ${cls}" ${href ? `href="${href}"` : ''}><b>${n}</b><span>${label}</span></a>`;
+
+    const syCards = `<div class="cards">
+      ${card(sy.critical ? 'bad' : '', sy.critical, 'критических сообщений', `#syslog?severity=emerg,alert,crit&hours=${hh}`)}
+      ${card(sy.error ? 'warn' : '', sy.error, 'ошибок', `#syslog?severity=err&hours=${hh}`)}
+      ${card('', sy.warning, 'предупреждений', `#syslog?severity=warning&hours=${hh}`)}
+      ${card('', sy.total, 'всего сообщений', `#syslog?hours=${hh}`)}</div>`;
+
+    const devCards = `<div class="cards">
+      ${card('', s.devices.total, `устройств (Syslog: ${s.devices.syslog}, Backup: ${s.devices.backup})`, '#devices')}
+      ${card(s.silent.length ? 'warn' : 'ok', s.silent.length, 'не присылали Syslog за период', '')}
+      ${card(s.stale_backups.length ? 'warn' : 'ok', s.stale_backups.length, `без свежего backup (старше ${hd} дн.)`, '')}
+      ${card(bk.error ? 'bad' : '', bk.ok, `backup получено${bk.error ? `, ошибок приёма: ${bk.error}` : ''}`, bk.error ? `#backups?status=ERROR&hours=${hh}` : `#backups?hours=${hh}`)}
+      ${card(s.unknown.length ? 'warn' : 'ok', s.unknown.length, 'неизвестных IP', '#devices')}</div>`;
+
+    const maxN = Math.max(1, ...s.chart.map(p => p.n));
+    const lbl = p => {
+      const d = parseTime(p.t.length === 13 ? p.t + ':00:00' : p.t + ' 00:00:00');
+      if (!d) return p.t;
+      return s.chart_step === 'hour'
+        ? d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : d.toLocaleDateString('ru-RU');
+    };
+    const chart = `<div class="panel"><h2>Активность Syslog</h2>
+      <div class="chart">${s.chart.map(p => `<div class="bar" title="${esc(lbl(p))}: ${p.n}" style="height:${Math.max(2, Math.round(p.n / maxN * 100))}%"></div>`).join('')}</div>
+      <div class="muted">Сообщений ${s.chart_step === 'hour' ? 'по часам' : 'по дням'}, максимум ${maxN}</div></div>`;
+
+    const refTable = (rows, lastLabel) => `<table><thead><tr><th>Устройство</th><th>IP</th><th>${lastLabel}</th></tr></thead><tbody>${rows.map(d =>
+      `<tr><td>${esc(d.name)}</td><td>${esc(d.ip)}</td><td>${d.last ? fmtTime(d.last) : '<span class="muted">никогда</span>'}</td></tr>`).join('')}</tbody></table>`;
+
+    const blocks = [];
+    if (s.silent.length) blocks.push(`<div class="panel"><h2>Нет Syslog за период (${s.silent.length})</h2>${refTable(s.silent, 'Последний Syslog')}</div>`);
+    if (s.stale_backups.length) blocks.push(`<div class="panel"><h2>Нет свежего backup (${s.stale_backups.length})</h2>${refTable(s.stale_backups, 'Последний backup')}</div>`);
+    if (s.noisy.length) blocks.push(`<div class="panel"><h2>Больше всего критических сообщений и ошибок</h2>
+      <table><thead><tr><th>Источник</th><th>Критич.</th><th>Ошибки</th><th>Всего</th></tr></thead><tbody>${s.noisy.map(n =>
+        `<tr><td><a class="link" href="#syslog?ip=${encodeURIComponent(n.ip)}&hours=${hh}">${esc(n.name || 'неизвестное')}</a><br><span class="muted">${esc(n.ip)}</span></td>
+         <td>${n.critical}</td><td>${n.error}</td><td>${n.total}</td></tr>`).join('')}</tbody></table></div>`);
+    if (s.unknown.length) blocks.push(`<div class="panel"><h2>Неизвестные устройства (${s.unknown.length})</h2>
+      <table><thead><tr><th>IP</th><th>Syslog</th><th>Backup</th></tr></thead><tbody>${s.unknown.map(u =>
+        `<tr><td>${esc(u.ip)}</td><td>${u.syslog_count}</td><td>${u.backup_count}</td></tr>`).join('')}</tbody></table>
+      <p class="muted">Добавьте их на странице <a class="link" href="#devices">«Устройства»</a>.</p></div>`);
+
+    const allGood = !blocks.length && !sy.critical && !bk.error;
+    const attention = allGood
+      ? `<div class="panel okbox">Проблем не обнаружено: все устройства на связи, свежие backup на месте.</div>`
+      : (blocks.length ? `<div class="two">${blocks.join('')}</div>` : '');
+
+    const disks = s.disks.map(d => {
+      if (!d.ok || !d.total) return `<div>${esc(d.name)}: <span class="muted">нет данных (${esc(d.path)})</span></div>`;
+      const pct = Math.round((d.total - d.free) / d.total * 100);
+      return `<div style="margin-bottom:10px">${esc(d.name)} <span class="muted">${esc(d.path)}</span> — свободно ${fmtSize(d.free)} из ${fmtSize(d.total)}
+        <div class="meter"><div class="${pct > 90 ? 'hi' : ''}" style="width:${pct}%"></div></div></div>`;
+    }).join('');
+
+    $('#hbody').innerHTML = `<h2>Syslog</h2>${syCards}<h2>Устройства и backup</h2>${devCards}${chart}${attention}
+      <div class="panel"><h2>Место на дисках</h2>${disks}
+      <div class="muted">Backup за период: ${bk.total} файлов, ${fmtSize(bk.bytes)}</div></div>`;
+  };
+
+  $('#hh').onchange = render;
+  $('#hd').onchange = render;
+  await render();
+  liveRefresh = render;
+}
+
+/* ---------------- Устройства ---------------- */
+const LEVELS = ['city', 'organization', 'building', 'floor', 'room'];
+const LEVEL_NAMES = { city: 'Город', organization: 'Организация', building: 'Корпус', floor: 'Этаж', room: 'Помещение' };
+const byText = (a, b) => String(a).localeCompare(String(b), 'ru', { numeric: true });
+let devMode = pref('devMode', 'tree');
+
+// Свёрнутые ветки запоминаются в браузере (по умолчанию всё раскрыто).
+const getCollapsed = () => { try { return new Set(JSON.parse(pref('devCollapsed', '[]'))); } catch (e) { return new Set(); } };
+const saveCollapsed = set => setPref('devCollapsed', JSON.stringify([...set]));
+
+function buildTree(list) {
+  const root = { children: new Map(), devices: [], level: '' };
+  for (const d of list) {
+    let node = root;
+    for (const lv of LEVELS) {
+      const v = (d[lv] || '').trim();
+      if (!v) continue;
+      if (!node.children.has(v)) node.children.set(v, { children: new Map(), devices: [], level: lv });
+      node = node.children.get(v);
+    }
+    node.devices.push(d);
+  }
+  return root;
+}
+function countDevices(n) {
+  let c = n.devices.length;
+  n.children.forEach(ch => { c += countDevices(ch); });
+  return c;
+}
+function deviceLeaf(d) {
+  const info = [d.ip_address, [d.manufacturer, d.model].filter(Boolean).join(' '), d.backup_protocol].filter(Boolean).join(' · ');
+  return `<div class="leaf">
+    <span class="dot ${d.syslog_enabled ? 'on' : ''}" title="Syslog"></span>
+    <span class="dot ${d.backup_enabled ? 'on' : ''}" title="Backup"></span>
+    <b>${esc(d.name)}</b> <span class="muted">${esc(info)}</span>
+    <span class="grow"></span>
+    <span class="muted">${d.last_backup_at ? 'backup: ' + fmtTime(d.last_backup_at) : ''}</span>
+    <button class="small sec" data-edit="${d.id}">Изменить</button>
+    <button class="small danger" data-del="${d.id}">Удалить</button></div>`;
+}
+function renderNode(n, prefix, collapsed) {
+  const keys = [...n.children.keys()].sort(byText);
+  const branches = keys.map(k => {
+    const c = n.children.get(k);
+    const key = prefix + '\u203A' + k;
+    return `<details ${collapsed.has(key) ? '' : 'open'} class="node" data-key="${esc(key)}"><summary title="${LEVEL_NAMES[c.level]}">${esc(k)} <span class="muted">(${countDevices(c)})</span></summary>
+      <div class="branch">${renderNode(c, key, collapsed)}</div></details>`;
+  }).join('');
+  const leaves = n.devices.slice().sort((a, b) => byText(a.name, b.name)).map(deviceLeaf).join('');
+  return branches + leaves;
+}
+function treeHtml(rows) {
+  const collapsed = getCollapsed();
+  const root = buildTree(rows);
+  const unplaced = root.devices;
+  root.devices = [];
+  let html = renderNode(root, '', collapsed);
+  if (unplaced.length) {
+    const key = '\u203A(без расположения)';
+    html += `<details ${collapsed.has(key) ? '' : 'open'} class="node" data-key="${esc(key)}"><summary>Без расположения <span class="muted">(${unplaced.length})</span></summary>
+      <div class="branch">${unplaced.sort((a, b) => byText(a.name, b.name)).map(deviceLeaf).join('')}</div></details>`;
+  }
+  return html;
+}
+function tableHtml(rows) {
+  return `<table>
+    <thead><tr><th>Устройство</th><th>IP</th><th>Расположение</th><th>Syslog</th><th>Backup</th><th>Последний Syslog</th><th>Последний Backup</th><th></th></tr></thead>
+    <tbody>${rows.map(d => `<tr>
+      <td><b>${esc(d.name)}</b><br><span class="muted">${esc([d.manufacturer, d.model].filter(Boolean).join(' '))}</span></td>
+      <td>${esc(d.ip_address)}</td>
+      <td class="muted">${esc([d.city, d.organization, d.building, d.floor, d.room].filter(Boolean).join(' / '))}</td>
+      <td><span class="dot ${d.syslog_enabled ? 'on' : ''}"></span></td>
+      <td><span class="dot ${d.backup_enabled ? 'on' : ''}"></span> ${esc(d.backup_protocol)}</td>
+      <td>${fmtTime(d.last_syslog_at) || '—'}</td>
+      <td>${fmtTime(d.last_backup_at) || '—'}</td>
+      <td><button class="small sec" data-edit="${d.id}">Изменить</button>
+          <button class="small danger" data-del="${d.id}">Удалить</button></td></tr>`).join('')}</tbody></table>`;
+}
+
+async function pageDevices() {
+  await loadDevices();
+  view.innerHTML = `<h1>Устройства</h1>
+  <div id="dunknown"></div>
+  <div class="toolbar">
+    <input id="dfilter" placeholder="Поиск: название, IP, место..." size="30">
+    <button id="dadd">Добавить устройство</button>
+    <button class="sec" id="dmode"></button>
+    <button class="sec" id="dexp">Развернуть всё</button>
+    <button class="sec" id="dcol">Свернуть всё</button>
+    <a class="btn sec" href="/api/devices/export">Экспорт в Excel</a>
+    <button class="sec" id="dimp">Импорт из Excel</button>
+    <input type="file" id="dfile" accept=".xlsx" hidden>
+  </div>
+  <div class="panel" id="dcontainer"></div>`;
+
+  const renderUnknown = unknown => {
+    $('#dunknown').innerHTML = !unknown.length ? '' : `<div class="panel warnbox"><h2>Неизвестные устройства</h2><table>
+      <thead><tr><th>IP</th><th>Syslog</th><th>Backup</th><th></th></tr></thead><tbody>${unknown.map(u =>
+        `<tr><td>${esc(u.ip)}</td><td>${u.syslog_count} сообщений</td><td>${u.backup_count} файлов</td>
+         <td><button class="small" data-add-ip="${esc(u.ip)}" data-bk="${u.backup_count}">Добавить устройство</button></td></tr>`).join('')}
+      </tbody></table></div>`;
+  };
+  const render = () => {
+    const q = $('#dfilter').value.trim().toLowerCase();
+    const rows = devCache.filter(d => !q || [d.name, d.ip_address, d.manufacturer, d.model, d.description,
+      d.city, d.organization, d.building, d.floor, d.room].join(' ').toLowerCase().includes(q));
+    $('#dmode').textContent = devMode === 'tree' ? 'Показать таблицей' : 'Показать деревом';
+    $('#dexp').style.display = $('#dcol').style.display = devMode === 'tree' ? '' : 'none';
+    $('#dcontainer').innerHTML = !rows.length ? '<div class="muted">Устройств нет</div>'
+      : devMode === 'tree' ? treeHtml(rows) : tableHtml(rows);
+  };
+  const refresh = async () => {
+    const [, unknown] = await Promise.all([loadDevices(), api('GET', '/api/devices/unknown')]);
+    renderUnknown(unknown);
+    render();
+  };
+
+  renderUnknown(await api('GET', '/api/devices/unknown'));
+  render();
+
+  $('#dfilter').addEventListener('input', render);
+  $('#dmode').onclick = () => {
+    devMode = devMode === 'tree' ? 'table' : 'tree';
+    setPref('devMode', devMode);
+    render();
+  };
+  // Запоминаем, какие ветки пользователь раскрыл или свернул.
+  $('#dcontainer').addEventListener('toggle', e => {
+    const d = e.target;
+    if (!d.dataset || !d.dataset.key) return;
+    const set = getCollapsed();
+    if (d.open) set.delete(d.dataset.key); else set.add(d.dataset.key);
+    saveCollapsed(set);
+  }, true);
+  const setAll = open => document.querySelectorAll('#dcontainer details').forEach(d => { d.open = open; });
+  $('#dexp').onclick = () => setAll(true);
+  $('#dcol').onclick = () => setAll(false);
+  $('#dadd').onclick = () => openDeviceDialog({ syslog_enabled: true });
+  $('#dunknown').addEventListener('click', e => {
+    const b = e.target.closest('[data-add-ip]');
+    if (b) openDeviceDialog({ ip_address: b.dataset.addIp, syslog_enabled: true, backup_enabled: Number(b.dataset.bk) > 0 });
+  });
+  $('#dcontainer').addEventListener('click', async e => {
+    const edit = e.target.closest('[data-edit]');
+    const del = e.target.closest('[data-del]');
+    if (edit) openDeviceDialog(devCache.find(d => d.id == edit.dataset.edit));
+    if (del) {
+      const d = devCache.find(x => x.id == del.dataset.del);
+      if (!confirm(`Удалить устройство «${d.name}»?\nЕго сообщения и файлы сохранятся как данные неизвестного устройства.`)) return;
+      try { await api('DELETE', '/api/devices/' + d.id); await refresh(); } catch (err) { alert(err.message); }
+    }
+  });
+  $('#dimp').onclick = () => $('#dfile').click();
+  $('#dfile').onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const fd = new FormData(); fd.append('file', f);
+    try {
+      const r = await api('POST', '/api/devices/import', fd);
+      alert(`Добавлено: ${r.created}\nОбновлено: ${r.updated}` + (r.errors.length ? `\nОшибки (${r.errors.length}):\n` + r.errors.slice(0, 15).join('\n') : ''));
+      await refresh();
+    } catch (err) { alert(err.message); }
+  };
+  liveRefresh = refresh;
+}
+
+function openDeviceDialog(dev) {
+  const isNew = !dev.id;
+  const f = (id, label, wide) => `<label class="${wide ? 'wide' : ''}">${label}<input id="f_${id}"></label>`;
+  dlg.innerHTML = `<h2>${isNew ? 'Новое устройство' : 'Устройство'}</h2>
+  <div class="form">
+    ${f('name', 'Название *')}${f('ip', 'IP-адрес *')}
+    ${f('manufacturer', 'Производитель')}${f('model', 'Модель')}
+    ${f('description', 'Описание', true)}
+    ${f('city', 'Город')}${f('organization', 'Организация')}
+    ${f('building', 'Корпус')}${f('floor', 'Этаж')}
+    ${f('room', 'Помещение')}<span></span>
+    <label class="chk"><input type="checkbox" id="f_syslog"> Получение Syslog</label>
+    <label class="chk"><input type="checkbox" id="f_backup"> Получение Backup</label>
+    <label class="wide">Протокол backup
+      <select id="f_proto"><option value="">не указан</option><option>TFTP</option><option>FTP</option><option>SFTP</option><option>SCP</option></select></label>
+  </div>
+  <div class="actions"><button id="f_save">Сохранить</button><button class="sec" id="f_cancel">Отмена</button></div>
+  <div class="err" id="f_err"></div>`;
+  const set = (id, v) => { $('#f_' + id).value = v || ''; };
+  set('name', dev.name); set('ip', dev.ip_address); set('manufacturer', dev.manufacturer); set('model', dev.model);
+  set('description', dev.description); set('city', dev.city); set('organization', dev.organization);
+  set('building', dev.building); set('floor', dev.floor); set('room', dev.room); set('proto', dev.backup_protocol);
+  $('#f_syslog').checked = !!dev.syslog_enabled;
+  $('#f_backup').checked = !!dev.backup_enabled;
+  const sync = () => { $('#f_proto').disabled = !$('#f_backup').checked; };
+  $('#f_backup').onchange = sync; sync();
+  $('#f_cancel').onclick = () => dlg.close();
+  $('#f_save').onclick = async () => {
+    const body = {
+      name: $('#f_name').value, ip_address: $('#f_ip').value, manufacturer: $('#f_manufacturer').value,
+      model: $('#f_model').value, description: $('#f_description').value, city: $('#f_city').value,
+      organization: $('#f_organization').value, building: $('#f_building').value, floor: $('#f_floor').value,
+      room: $('#f_room').value, syslog_enabled: $('#f_syslog').checked, backup_enabled: $('#f_backup').checked,
+      backup_protocol: $('#f_proto').value,
+    };
+    try {
+      const r = isNew ? await api('POST', '/api/devices', body) : await api('PUT', '/api/devices/' + dev.id, body);
+      dlg.close();
+      if (r.linked_syslog || r.linked_backups)
+        alert(`К устройству привязано ранее принятых данных: сообщений Syslog — ${r.linked_syslog}, файлов — ${r.linked_backups}.`);
+      if (liveRefresh) await liveRefresh();
+    } catch (err) { $('#f_err').textContent = err.message; }
+  };
+  dlg.showModal();
+}
+
+/* ---------------- Хранилище ---------------- */
+const st = { root: 'backups', path: '' };
+async function drawStorage() {
+  const d = await api('GET', `/api/storage/tree?root=${st.root}&path=${encodeURIComponent(st.path)}`);
+  const parts = d.path ? d.path.split('/') : [];
+  const crumbs = [`<a data-go="">${st.root === 'logs' ? 'Logs' : 'Backups'}</a>`].concat(parts.map((p, i) =>
+    `<a data-go="${esc(parts.slice(0, i + 1).join('/'))}">${esc(p)}</a>`)).join(' / ');
+  view.innerHTML = `<h1>Хранилище</h1>
+  <div class="toolbar">
+    <button class="${st.root === 'logs' ? '' : 'sec'}" data-root="logs">Logs</button>
+    <button class="${st.root === 'backups' ? '' : 'sec'}" data-root="backups">Backups</button>
+    <span class="muted">${esc(d.base)}</span>
+  </div>
+  <div class="panel"><div class="crumbs" style="margin-bottom:10px">${crumbs}</div>
+  ${d.exists ? '' : '<div class="muted">Каталог ещё не создан</div>'}
+  <table><thead><tr><th>Имя</th><th>Размер</th><th>Изменён</th></tr></thead><tbody>${d.entries.map(e => `<tr>
+    <td>${e.is_dir ? '📁' : '📄'} <a class="link" data-${e.is_dir ? 'dir' : 'file'}="${esc(d.path ? d.path + '/' + e.name : e.name)}">${esc(e.name)}</a></td>
+    <td>${e.is_dir ? '' : fmtSize(e.size)}</td><td>${fmtTime(e.mod_time)}</td></tr>`).join('')}</tbody></table></div>`;
+  document.querySelectorAll('[data-root]').forEach(b => b.onclick = () => { st.root = b.dataset.root; st.path = ''; drawStorage(); });
+  document.querySelectorAll('[data-go]').forEach(a => a.onclick = () => { st.path = a.dataset.go; drawStorage(); });
+  document.querySelectorAll('[data-dir]').forEach(a => a.onclick = () => { st.path = a.dataset.dir; drawStorage(); });
+  document.querySelectorAll('[data-file]').forEach(a => a.onclick = async () => {
+    const p = a.dataset.file;
+    const q = `root=${st.root}&path=${encodeURIComponent(p)}`;
+    const r = await fetch(`/api/storage/file?${q}&view=1`);
+    const text = await r.text();
+    dlg.innerHTML = `<h2>${esc(p)}</h2><pre>${esc(text)}</pre>
+      <div class="actions"><a class="btn" href="/api/storage/file?${q}">Скачать</a><button class="sec" id="f_cancel">Закрыть</button></div>`;
+    $('#f_cancel').onclick = () => dlg.close();
+    dlg.showModal();
+  });
+}
+async function pageStorage() {
+  await drawStorage();
+  liveRefresh = drawStorage;
+}
+
+/* ---------------- Журналы ---------------- */
+function deviceOptions() {
+  return `<option value="">Все устройства</option><option value="unknown">Неизвестные</option>` +
+    devCache.map(d => `<option value="${d.id}">${esc(d.name)} (${esc(d.ip_address)})</option>`).join('');
+}
+const isoOrEmpty = v => v ? new Date(v).toISOString() : '';
+
+async function pageSyslog() {
+  await loadDevices();
+  const P = parseHash().params;
+  let offset = 0;
+  const limit = 100;
+  view.innerHTML = `<h1>Журнал Syslog</h1><div class="panel"><div class="filters">
+    <label>С <input type="datetime-local" id="f_from"></label>
+    <label>По <input type="datetime-local" id="f_to"></label>
+    <select id="f_dev">${deviceOptions()}</select>
+    <input id="f_ip" placeholder="IP" size="14">
+    <select id="f_sev"><option value="">Любой уровень</option>
+      <option value="emerg,alert,crit">Критические (emerg, alert, crit)</option>
+      ${['emerg', 'alert', 'crit', 'err', 'warning', 'notice', 'info', 'debug'].map(s => `<option>${s}</option>`).join('')}</select>
+    <input id="f_q" placeholder="Текст сообщения" size="24">
+    <button id="f_go">Найти</button></div>
+  <table><thead><tr><th>Время</th><th>IP</th><th>Устройство</th><th>Уровень</th><th>Сообщение</th></tr></thead><tbody id="sbody"></tbody></table></div>
+  <div class="pager"><button class="sec" id="f_prev">← Новее</button><span id="f_page" class="muted"></span><button class="sec" id="f_next">Старее →</button></div>
+  <div class="err" id="f_err"></div>`;
+  if (P.get('hours')) $('#f_from').value = localInput(new Date(Date.now() - Number(P.get('hours')) * 3600000));
+  if (P.get('severity')) $('#f_sev').value = P.get('severity');
+  if (P.get('device')) $('#f_dev').value = P.get('device');
+  if (P.get('ip')) $('#f_ip').value = P.get('ip');
+  if (P.get('q')) $('#f_q').value = P.get('q');
+
+  async function load() {
+    const p = new URLSearchParams({ limit, offset });
+    const add = (k, v) => { if (v) p.set(k, v); };
+    add('from', isoOrEmpty($('#f_from').value)); add('to', isoOrEmpty($('#f_to').value));
+    add('device', $('#f_dev').value); add('ip', $('#f_ip').value); add('severity', $('#f_sev').value); add('q', $('#f_q').value);
+    try {
+      const r = await api('GET', '/api/syslog?' + p);
+      $('#f_err').textContent = '';
+      $('#sbody').innerHTML = r.items.map(m => `<tr><td style="white-space:nowrap">${fmtTime(m.received_at)}</td>
+        <td>${esc(m.source_ip)}</td><td>${esc(m.device_name) || '<span class="muted">неизвестное</span>'}</td>
+        <td>${sevBadge(m.severity)}</td><td class="msg">${esc(m.message)}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="muted">Сообщений нет</td></tr>';
+      $('#f_page').textContent = `${offset + 1}–${offset + r.items.length}`;
+      $('#f_prev').disabled = offset === 0;
+      $('#f_next').disabled = !r.has_more;
+    } catch (e) { $('#f_err').textContent = e.message; }
+  }
+  $('#f_go').onclick = () => { offset = 0; load(); };
+  $('#f_prev').onclick = () => { offset = Math.max(0, offset - limit); load(); };
+  $('#f_next').onclick = () => { offset += limit; load(); };
+  await load();
+  // Новые записи подтягиваются сами, пока открыта первая страница.
+  liveRefresh = () => (offset === 0 ? load() : null);
+}
+
+async function pageBackups() {
+  await loadDevices();
+  const P = parseHash().params;
+  let offset = 0;
+  const limit = 100;
+  view.innerHTML = `<h1>Журнал Backups</h1><div class="panel"><div class="filters">
+    <label>С <input type="datetime-local" id="f_from"></label>
+    <label>По <input type="datetime-local" id="f_to"></label>
+    <select id="f_dev">${deviceOptions()}</select>
+    <input id="f_ip" placeholder="IP" size="14">
+    <select id="f_proto"><option value="">Любой протокол</option><option>TFTP</option><option>FTP</option><option>SFTP</option><option>SCP</option></select>
+    <select id="f_status"><option value="">Любой статус</option><option>OK</option><option>ERROR</option></select>
+    <input id="f_q" placeholder="Имя файла" size="20">
+    <button id="f_go">Найти</button></div>
+  <table><thead><tr><th>Время</th><th>IP</th><th>Устройство</th><th>Протокол</th><th>Файл</th><th>Размер</th><th>Статус</th><th>Путь хранения</th></tr></thead><tbody id="bbody"></tbody></table></div>
+  <div class="pager"><button class="sec" id="f_prev">← Новее</button><span id="f_page" class="muted"></span><button class="sec" id="f_next">Старее →</button></div>
+  <div class="err" id="f_err"></div>`;
+  if (P.get('hours')) $('#f_from').value = localInput(new Date(Date.now() - Number(P.get('hours')) * 3600000));
+  if (P.get('status')) $('#f_status').value = P.get('status');
+  if (P.get('device')) $('#f_dev').value = P.get('device');
+  if (P.get('ip')) $('#f_ip').value = P.get('ip');
+
+  async function load() {
+    const p = new URLSearchParams({ limit, offset });
+    const add = (k, v) => { if (v) p.set(k, v); };
+    add('from', isoOrEmpty($('#f_from').value)); add('to', isoOrEmpty($('#f_to').value));
+    add('device', $('#f_dev').value); add('ip', $('#f_ip').value); add('protocol', $('#f_proto').value);
+    add('status', $('#f_status').value); add('q', $('#f_q').value);
+    try {
+      const r = await api('GET', '/api/backups?' + p);
+      $('#f_err').textContent = '';
+      $('#bbody').innerHTML = r.items.map(b => `<tr><td style="white-space:nowrap">${fmtTime(b.received_at)}</td>
+        <td>${esc(b.source_ip)}</td><td>${esc(b.device_name) || '<span class="muted">неизвестное</span>'}</td>
+        <td>${esc(b.protocol)}</td>
+        <td>${b.status === 'OK' ? `<a class="link" href="/api/backups/${b.id}/download">${esc(b.original_filename)}</a>` : esc(b.original_filename)}</td>
+        <td>${fmtSize(b.file_size)}</td>
+        <td>${b.status === 'OK' ? 'OK' : `<span style="color:var(--bad)" title="${esc(b.error_message)}">ОШИБКА</span>`}</td>
+        <td class="muted">${esc(b.relative_path)}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="muted">Резервных копий нет</td></tr>';
+      $('#f_page').textContent = `${offset + 1}–${offset + r.items.length}`;
+      $('#f_prev').disabled = offset === 0;
+      $('#f_next').disabled = !r.has_more;
+    } catch (e) { $('#f_err').textContent = e.message; }
+  }
+  $('#f_go').onclick = () => { offset = 0; load(); };
+  $('#f_prev').onclick = () => { offset = Math.max(0, offset - limit); load(); };
+  $('#f_next').onclick = () => { offset += limit; load(); };
+  await load();
+  liveRefresh = () => (offset === 0 ? load() : null);
+}
+
+/* ---------------- Настройки ---------------- */
+async function pageSettings() {
+  const s = await api('GET', '/api/settings');
+  const sv = s.servers;
+  view.innerHTML = `<h1>Настройки</h1>
+  <div class="panel"><h2>Хранилище</h2><div class="form">
+    <label class="wide">Корень Logs<input id="s_logs"></label>
+    <label class="wide">Корень Backups<input id="s_back"></label>
+    <label class="chk"><input type="checkbox" id="s_alogs"> Создавать каталоги Logs автоматически</label>
+    <label class="chk"><input type="checkbox" id="s_aback"> Создавать каталоги Backups автоматически</label>
+  </div>
+  <p class="muted">Смена корня влияет только на новые данные: уже сохранённые файлы остаются на прежнем месте и в БД хранятся по относительным путям.</p>
+  <div class="actions"><button id="s_save">Сохранить</button></div><div class="err" id="s_err"></div></div>
+  <div class="panel"><h2>Параметры серверов</h2>
+  <p class="muted">Задаются в config.yaml, изменения применяются после перезапуска. Порт 0 отключает сервер.</p>
+  <table><tbody>
+    <tr><td>Syslog (UDP)</td><td>${sv.syslog_port}</td></tr>
+    <tr><td>TFTP (UDP)</td><td>${sv.tftp_port}</td></tr>
+    <tr><td>FTP (TCP)</td><td>${sv.ftp_port} (пассивные порты ${sv.ftp_pasv_min}–${sv.ftp_pasv_max})</td></tr>
+    <tr><td>SFTP и SCP (SSH, TCP)</td><td>${sv.ssh_port}</td></tr>
+    <tr><td>Адрес приёма</td><td>${esc(sv.bind_address)}</td></tr>
+    <tr><td>Веб-интерфейс</td><td>${esc(sv.web_bind)}</td></tr>
+    <tr><td>База данных</td><td>${esc(sv.db_path)}</td></tr>
+  </tbody></table></div>`;
+  $('#s_logs').value = s.logs_root;
+  $('#s_back').value = s.backups_root;
+  $('#s_alogs').checked = s.auto_create_logs;
+  $('#s_aback').checked = s.auto_create_backups;
+  $('#s_save').onclick = async () => {
+    try {
+      await api('PUT', '/api/settings', {
+        logs_root: $('#s_logs').value, backups_root: $('#s_back').value,
+        auto_create_logs: $('#s_alogs').checked, auto_create_backups: $('#s_aback').checked,
+      });
+      $('#s_err').style.color = 'var(--ok)';
+      $('#s_err').textContent = 'Сохранено';
+    } catch (e) { $('#s_err').style.color = 'var(--bad)'; $('#s_err').textContent = e.message; }
+  };
+}
+
+/* ---------------- Маршрутизация ---------------- */
+const pages = { home: pageHome, devices: pageDevices, storage: pageStorage, syslog: pageSyslog, backups: pageBackups, settings: pageSettings };
+async function route() {
+  liveRefresh = null;
+  const name = parseHash().name;
+  document.querySelectorAll('#menu a').forEach(a => a.classList.toggle('active', a.dataset.page === name));
+  try { await (pages[name] || pageHome)(); }
+  catch (e) { view.innerHTML = `<div class="panel err">${esc(e.message)}</div>`; }
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

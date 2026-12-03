@@ -1,0 +1,27 @@
+# Binaries
+*.exe
+*.dll
+*.so
+*.dylib
+build/bin/
+network-collector
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Data & runtime
+data/
+*.db
+*.db-wal
+*.db-shm
+collector.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Wails
+wailsjs/
